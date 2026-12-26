@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#1c1b19">
+  <meta name="description" content="Film LUT Lab — local WebGL film curves, grain, vignette, light leaks, custom presets and .cube LUT export. Zero upload, zero login, offline-ready.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Film LUT Lab">
+  <meta property="og:description" content="Grade photos with classic film-inspired curves, grain, halation and light leaks 100% locally in your browser. Export JPEG, PNG, WebP or .cube 3D LUTs.">
+  <title>Film LUT Lab</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./film-stocks.js"></script>
+  <script defer src="./film-engine.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-i18n="errRecover">Something unexpected happened. Your presets are safe locally.</span>
+    <button id="reloadBtn" type="button" data-i18n="reload">Reload</button>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <rect x="2.5" y="4.5" width="19" height="15" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <circle cx="12" cy="12" r="3.8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <circle cx="12" cy="12" r="1.4" fill="var(--accent)"/>
+          <path d="M6 4.5v2M18 4.5v2M6 17.5v2M18 17.5v2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        <div class="brand-text">
+          <strong id="appTitle" data-i18n="title">Film LUT Lab</strong>
+          <span class="meta-line" dir="ltr"><small id="version"></small> <small class="beta-tag">· Beta</small> <small class="byline">by TaiOne</small></span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="openPhotoBtn" class="icon-btn header-open" type="button" aria-label="Open photo" data-i18n-aria="openPhoto">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <rect x="3" y="4.5" width="18" height="15" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <circle cx="8.5" cy="9.5" r="1.5" fill="currentColor"/>
+            <path d="M21 15.5 16 10.5 7 19.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="btn-label" data-i18n="openPhoto">Open photo</span>
+        </button>
+        <button id="shareRecipeBtn" class="icon-btn" type="button" aria-label="Share recipe" data-i18n-aria="shareRecipe">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 3v12m0-12-4 4m4-4 4 4M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button id="help" class="icon-btn help-btn" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <input id="fileInput" type="file" accept="image/*" hidden>
+    <input id="importPresetsInput" type="file" accept="application/json,.json" hidden>
+
+    <main class="workspace">
+      <section class="stage-col" aria-label="Preview stage">
+        <div id="stage" class="stage">
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="previewCanvas"></canvas>
+            <div id="dateStampOverlay" class="date-stamp-overlay" hidden></div>
+            <div id="splitLine" class="split-line" hidden>
+              <span class="split-handle" aria-hidden="true"></span>
+            </div>
+            <input id="splitRange" class="split-range" type="range" min="5" max="95" value="50" aria-label="Before and after split position" hidden>
+          </div>
+          <div id="dropOverlay" class="drop-overlay" hidden>
+            <span data-i18n="dropHint">Drop a photo here to develop</span>
+          </div>
+        </div>
+
+        <div class="stage-bar">
+          <div class="stage-pills">
+            <button id="sampleBtn" class="pill-btn" type="button">
+              <span data-i18n="sampleBtn">Sample</span>
+              <span id="sampleName" class="pill-sub"></span>
+            </button>
+            <button id="splitBtn" class="pill-btn" type="button" aria-pressed="false" data-i18n="splitBtn">Split</button>
+            <button id="compareBtn" class="pill-btn" type="button" aria-pressed="false" data-i18n="compareBtn">Compare</button>
+            <button id="undoBtn" class="pill-btn" type="button" disabled data-i18n="undoBtn">Undo</button>
+          </div>
+          <span id="engineBadge" class="engine-badge" dir="ltr">WebGL</span>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="Film controls">
+        <div class="tab-strip" role="tablist">
+          <button id="tabStockBtn" class="tab-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="panelStock" data-tab="stock" data-i18n="tabStock">Stock</button>
+          <button id="tabToneBtn" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelTone" data-tab="tone" data-i18n="tabTone">Tone</button>
+          <button id="tabFilmBtn" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelFilm" data-tab="film" data-i18n="tabFilm">Film</button>
+          <button id="tabPresetsBtn" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelPresets" data-tab="presets" data-i18n="tabPresets">Presets</button>
+        </div>
+
+        <div class="panel-scroll">
+          <div id="panelStock" class="tab-panel" role="tabpanel" aria-labelledby="tabStockBtn">
+            <div id="stockStrip" class="stock-strip"></div>
+            <div class="stock-info">
+              <div class="stock-info-head">
+                <span id="stockInfoCode" class="stock-code-badge" dir="ltr">P400</span>
+                <strong id="stockInfoName">Portrait 400</strong>
+              </div>
+              <p id="stockInfoDesc" class="stock-desc"></p>
+            </div>
+            <div class="slider-row compact-strength">
+              <div class="slider-head">
+                <label for="sliderStrength" data-i18n="lblStrength">Strength</label>
+                <output id="valStrength" for="sliderStrength" dir="ltr">85%</output>
+              </div>
+              <input id="sliderStrength" type="range" min="0" max="100" step="1" value="85" data-param="strength">
+            </div>
+          </div>
+
+          <div id="panelTone" class="tab-panel" role="tabpanel" aria-labelledby="tabToneBtn" hidden>
+            <p class="panel-hint" data-i18n="doubleTapHint">Double-click a slider label to reset it.</p>
+            <div class="slider-list">
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderExposure" data-reset-param="exposure" data-i18n="lblExposure">Exposure (EV)</label>
+                  <output id="valExposure" for="sliderExposure" dir="ltr">0.00</output>
+                </div>
+                <input id="sliderExposure" type="range" min="-1.5" max="1.5" step="0.05" value="0" data-param="exposure">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderContrast" data-reset-param="contrast" data-i18n="lblContrast">Contrast</label>
+                  <output id="valContrast" for="sliderContrast" dir="ltr">0</output>
+                </div>
+                <input id="sliderContrast" type="range" min="-50" max="50" step="1" value="0" data-param="contrast">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderWarmth" data-reset-param="warmth" data-i18n="lblWarmth">Warmth</label>
+                  <output id="valWarmth" for="sliderWarmth" dir="ltr">0</output>
+                </div>
+                <input id="sliderWarmth" type="range" min="-50" max="50" step="1" value="0" data-param="warmth">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderTint" data-reset-param="tint" data-i18n="lblTint">Tint</label>
+                  <output id="valTint" for="sliderTint" dir="ltr">0</output>
+                </div>
+                <input id="sliderTint" type="range" min="-50" max="50" step="1" value="0" data-param="tint">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderFade" data-reset-param="fade" data-i18n="lblFade">Fade</label>
+                  <output id="valFade" for="sliderFade" dir="ltr">8</output>
+                </div>
+                <input id="sliderFade" type="range" min="0" max="50" step="1" value="8" data-param="fade">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderHighlights" data-reset-param="highlights" data-i18n="lblHighlights">Highlights</label>
+                  <output id="valHighlights" for="sliderHighlights" dir="ltr">0</output>
+                </div>
+                <input id="sliderHighlights" type="range" min="-50" max="50" step="1" value="0" data-param="highlights">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderShadows" data-reset-param="shadows" data-i18n="lblShadows">Shadows</label>
+                  <output id="valShadows" for="sliderShadows" dir="ltr">0</output>
+                </div>
+                <input id="sliderShadows" type="range" min="-50" max="50" step="1" value="0" data-param="shadows">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderSaturation" data-reset-param="saturation" data-i18n="lblSaturation">Saturation</label>
+                  <output id="valSaturation" for="sliderSaturation" dir="ltr">0</output>
+                </div>
+                <input id="sliderSaturation" type="range" min="-50" max="50" step="1" value="0" data-param="saturation">
+              </div>
+            </div>
+          </div>
+
+          <div id="panelFilm" class="tab-panel" role="tabpanel" aria-labelledby="tabFilmBtn" hidden>
+            <div class="slider-list">
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderGrain" data-reset-param="grain" data-i18n="lblGrain">Film grain</label>
+                  <output id="valGrain" for="sliderGrain" dir="ltr">22</output>
+                </div>
+                <input id="sliderGrain" type="range" min="0" max="100" step="1" value="22" data-param="grain">
+              </div>
+              <div class="field-group">
+                <span class="field-label" data-i18n="lblGrainSize">Grain size</span>
+                <div id="grainSizeSeg" class="seg-group">
+                  <button class="seg-btn" type="button" data-grain-size="0" data-i18n="sizeFine">Fine</button>
+                  <button class="seg-btn is-active" type="button" data-grain-size="1" data-i18n="sizeClassic">Classic</button>
+                  <button class="seg-btn" type="button" data-grain-size="2" data-i18n="sizeCoarse">Coarse</button>
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderVignette" data-reset-param="vignette" data-i18n="lblVignette">Vignette</label>
+                  <output id="valVignette" for="sliderVignette" dir="ltr">22</output>
+                </div>
+                <input id="sliderVignette" type="range" min="0" max="100" step="1" value="22" data-param="vignette">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderHalation" data-reset-param="halation" data-i18n="lblHalation">Halation</label>
+                  <output id="valHalation" for="sliderHalation" dir="ltr">6</output>
+                </div>
+                <input id="sliderHalation" type="range" min="0" max="100" step="1" value="6" data-param="halation">
+              </div>
+              <div class="field-group">
+                <span class="field-label" data-i18n="lblLeakMode">Light leak</span>
+                <div id="leakModeSeg" class="seg-group seg-wrap">
+                  <button class="seg-btn is-active" type="button" data-leak-mode="0" data-i18n="leak_none">None</button>
+                  <button class="seg-btn" type="button" data-leak-mode="1" data-i18n="leak_amberLeft">Amber</button>
+                  <button class="seg-btn" type="button" data-leak-mode="2" data-i18n="leak_roseCorner">Rose</button>
+                  <button class="seg-btn" type="button" data-leak-mode="3" data-i18n="leak_warmBand">Band</button>
+                  <button class="seg-btn" type="button" data-leak-mode="4" data-i18n="leak_prismEdge">Prism</button>
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sliderLeak" data-reset-param="leak" data-i18n="lblLeak">Leak strength</label>
+                  <output id="valLeak" for="sliderLeak" dir="ltr">0</output>
+                </div>
+                <input id="sliderLeak" type="range" min="0" max="100" step="1" value="0" data-param="leak">
+              </div>
+              <label class="toggle-row" for="dateStampToggle">
+                <span>
+                  <strong data-i18n="lblDateStamp">Quartz date stamp</strong>
+                  <small class="field-sub" data-i18n="dateHint">Prints a subtle analog orange date in the bottom-right corner on export.</small>
+                </span>
+                <input id="dateStampToggle" type="checkbox">
+              </label>
+            </div>
+          </div>
+
+          <div id="panelPresets" class="tab-panel" role="tabpanel" aria-labelledby="tabPresetsBtn" hidden>
+            <form id="savePresetForm" class="preset-save-row">
+              <input id="presetName" type="text" maxlength="40" placeholder="Name this look…" data-i18n-ph="presetPlaceholder" autocomplete="off">
+              <button class="secondary-btn" type="submit" data-i18n="savePreset">Save preset</button>
+            </form>
+
+            <h3 class="section-mini-title" data-i18n="savedPresets">Saved presets</h3>
+            <p id="noPresetsMsg" class="panel-hint" data-i18n="noPresets">No custom presets yet. Dial in a look and save it above.</p>
+            <ul id="presetList" class="preset-list"></ul>
+
+            <h3 class="section-mini-title" data-i18n="backupTitle">Backup &amp; LUT export</h3>
+            <div class="backup-grid">
+              <button id="exportPresetsBtn" class="secondary-btn" type="button" data-i18n="exportPresets">Export JSON</button>
+              <button id="importPresetsBtn" class="secondary-btn" type="button" data-i18n="importPresets">Import JSON</button>
+            </div>
+            <button id="exportCubeBtn" class="secondary-btn full-btn" type="button" data-i18n="exportCube">Export .cube 3D LUT</button>
+            <p class="panel-hint" data-i18n="cubeHint">Exports a 17×17×17 .cube LUT from the current stock and tone curve for Lightroom, DaVinci Resolve or Premiere.</p>
+          </div>
+        </div>
+
+        <div class="inspector-footer">
+          <button id="resetBtn" class="secondary-btn reset-btn" type="button" data-i18n="resetBtn">Reset</button>
+          <button id="exportBtn" class="primary-btn" type="button" data-i18n="exportBtn">Export</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Help dialog is first <dialog> in DOM order to stay compatible with site.js -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-setting-row">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+
+    <div class="guide-body">
+      <h3 data-i18n="guideTitle">Quick guide</h3>
+      <p data-i18n="guideP1"></p>
+      <p data-i18n="guideP2"></p>
+      <p data-i18n="guideP3"></p>
+      <p data-i18n="guideP4"></p>
+      <p class="privacy-note" data-i18n="privacyNote"></p>
+      <p class="privacy-note" data-i18n="stockOriginalNote"></p>
+    </div>
+
+    <button id="pwaInstallBtn" class="secondary-btn full-btn" type="button" hidden data-i18n="installApp">Install app</button>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="film-lut-lab.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=film-lut-lab&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="directoryLink" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-i18n="directoryLink">More apps by TaiOne ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <dialog id="exportDialog" aria-labelledby="exportTitle">
+    <form method="dialog" class="dialog-head">
+      <h2 id="exportTitle" data-i18n="exportTitle">Export image</h2>
+      <button id="closeExportBtn" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <div class="export-fields">
+      <div class="field-group">
+        <span class="field-label" data-i18n="expFormat">Format</span>
+        <div id="exportFormatSeg" class="seg-group">
+          <button class="seg-btn is-active" type="button" data-fmt="image/jpeg">JPEG</button>
+          <button class="seg-btn" type="button" data-fmt="image/png">PNG</button>
+          <button class="seg-btn" type="button" data-fmt="image/webp">WebP</button>
+        </div>
+      </div>
+
+      <div id="qualityGroup" class="slider-row">
+        <div class="slider-head">
+          <label for="exportQuality" data-i18n="expQuality">Quality</label>
+          <output id="exportQualityVal" for="exportQuality" dir="ltr">92%</output>
+        </div>
+        <input id="exportQuality" type="range" min="60" max="100" step="1" value="92">
+      </div>
+
+      <div class="field-group">
+        <span class="field-label" data-i18n="expSize">Max dimension</span>
+        <div id="exportSizeSeg" class="seg-group">
+          <button class="seg-btn is-active" type="button" data-size="4096" data-i18n="sizeOriginal">Original (≤ 4096 px)</button>
+          <button class="seg-btn" type="button" data-size="2048" data-i18n="size2048">2048 px</button>
+          <button class="seg-btn" type="button" data-size="1200" data-i18n="size1200">1200 px</button>
+        </div>
+      </div>
+
+      <p class="panel-hint"><span data-i18n="dimPreview">Output size</span>: <strong id="exportDimText" dir="ltr">1200 × 800</strong></p>
+    </div>
+
+    <div class="export-actions">
+      <button id="copyImageBtn" class="secondary-btn" type="button" data-i18n="copyImage">Copy image</button>
+      <button id="confirmExportBtn" class="primary-btn" type="button" data-i18n="downloadImage">Download image</button>
+    </div>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden data-i18n="undoBtn">Undo</button>
+  </div>
+</body>
+</html>
