@@ -64,3 +64,11 @@
 - 待 GH 發布員單線執行：`gh repo create peterkuo/film-lut-lab --public`、推送 `main`、啟用 GitHub Pages、驗證正式站 `https://peterkuo.github.io/film-lut-lab/` 與 GoatCounter 請求，並投遞 `directory-queue`。
 - 實機待測：iPhone／iPad Safari 相簿上傳（含 HEIC/EXIF 轉向照片與高畫素 12MP–48MP 記憶體表現）、Android Chrome 安裝與檔案匯出、`beforeinstallprompt`、真實觸控拖曳分割線、手機螢幕鍵盤對預設命名欄位的捲動表現。
 - Beta 轉正式版前待辦：補齊剩餘 16 語系 `appText` 翻譯、完成 5 角色黑盒假人驗貨（Persona QA），再移除 `Beta` 標記並升版。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T10:58:15.788Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/film-lut-lab（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/film-lut-lab/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs film-lut-lab --sync --queue` 投遞至 `webApps` 待合批收錄。
